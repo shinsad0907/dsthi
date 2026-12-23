@@ -6,7 +6,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-from app import Index, create_app, make_snapshot, parse_page, parse_query, search
+from app import Index, configure_app, create_app, make_snapshot, parse_page, parse_query, search
+from flask import Flask
 
 
 def fixture():
@@ -111,7 +112,8 @@ class ExamTest(unittest.TestCase):
 
     def test_on_demand_refresh_only_when_stale(self):
         self.index.current = make_snapshot(fixture(), time.time() - 601, 1, 1)
-        client = create_app(self.index, on_demand=True).test_client()
+        client = configure_app(Flask(__name__, static_folder="public/static"),
+                               self.index, on_demand=True).test_client()
         with patch.object(self.index, "refresh", return_value=0) as refresh:
             self.assertEqual(client.get("/health").status_code, 200)
             for asset in ("style.css", "preview.js"):

@@ -295,8 +295,11 @@ def search(snapshot, code, section):
     return exact[:80], uncertain[:25]
 
 
-def create_app(index, *, on_demand=False):
-    app = Flask(__name__, static_folder="public/static", static_url_path="/static")
+def create_app(index):
+    return configure_app(Flask(__name__, static_folder="public/static"), index)
+
+
+def configure_app(app, index, *, on_demand=False):
 
     if on_demand:
         # A Vercel instance reuses the bundled snapshot until it is stale.
@@ -406,5 +409,8 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
-else:
-    app = create_app(Index(), on_demand=True)
+
+
+# Vercel detects this module-level Flask instance during the build.
+app = Flask(__name__, static_folder="public/static")
+configure_app(app, Index(), on_demand=True)
