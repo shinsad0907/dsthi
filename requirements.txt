@@ -1,0 +1,10 @@
+Flask>=3.1,<4
+waitress>=3.0.2,<4
+requests>=2.32.4,<3
+beautifulsoup4>=4.12,<5
+openpyxl>=3.1.5,<4
+defusedxml>=0.7,<1
+xlrd>=2.0.2,<3
+pypdfium2>=5,<6
+Pillow>=11,<13
+cachetools>=6,<8

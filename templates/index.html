@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if q %}{{ q }} · {% endif %}Danh sách thi</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23195dea'/%3E%3Cpath fill='white' d='M3 12L16 6l13 6-13 6zM8 16l8 4 8-4v5q-8 7-16 0z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='preview.js') }}"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
+  <symbol id="cap" viewBox="0 0 32 32">
+    <path fill="currentColor" stroke="none" d="M1 11 16 4l15 7-15 7zM6 15.6l10 4.7 10-4.7v6q-10 8-20 0z"/>
+    <path d="M30 12v8m0 0-.7 3h1.4z"/>
+  </symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4 10 14m10 0v4q0 2-2 2H6q-2 0-2-2V6q0-2 2-2h4"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M13 2v7h7M8 13h8m-8 4h6"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12 12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+</svg>
+{% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="#{{ name }}"/></svg>{% endmacro %}
+<header>
+  <nav class="wrap">
+    <a class="brand" href="/" aria-label="Exam · Trang chủ"><span>{{ icon('cap') }}</span>Exam</a>
+  </nav>
+</header>
+<main>
+  <div class="wrap">
+    <div class="intro">
+      <h1>Danh sách thi</h1>
+      <p>Tra cứu theo mã môn và lớp, xem danh sách ngay trên trang.</p>
+    </div>
+    <form action="/" method="get" role="search">
+      <div class="controls">
+        <label class="field">{{ icon('search') }}
+          <input id="q" aria-label="Mã môn và lớp" type="search" name="q" value="{{ q }}" placeholder="Nhập mã môn và lớp" maxlength="64" required autocomplete="off" autocapitalize="characters" enterkeyhint="search" spellcheck="false">
+        </label>
+        <button class="primary" type="submit">Tra cứu {{ icon('arrow') }}</button>
+      </div>
+      <div class="examples">Thử nhanh
+        {% for example in ['IS 301 A', 'CR 250 C', 'ENG 219'] %}
+        <a href="{{ url_for('home', q=example) }}">{{ example }}</a>
+        {% endfor %}
+      </div>
+    </form>
+    {% if error %}<aside role="alert">{{ error }}</aside>{% endif %}
+    {% if issue %}<aside role="status">{{ issue }}{% if stamp %} Đang dùng dữ liệu đã lưu.{% endif %}</aside>{% endif %}
+    {% if not stamp %}<aside>Chưa có dữ liệu để tra cứu. Vui lòng tải lại trang sau ít phút.</aside>{% endif %}
+    {% if checked and stamp and not exact and not uncertain %}
+      <aside>Chưa tìm thấy thông báo cho <strong>{{ q }}</strong> trong dữ liệu đã tải. Thử bỏ mã lớp để tìm tất cả các lớp của môn này.</aside>
+    {% endif %}
+    {% for heading, items in [('Thông báo mới nhất', recent), ('Kết quả tìm kiếm', exact), ('Cùng mã môn, chưa rõ lớp', uncertain)] %}
+    {% if items %}
+      <section>
+        <div class="list-heading">
+          <h2>{{ heading }}{% if checked %} <span>{{ items|length }}</span>{% endif %}</h2>
+          {% if stamp and (not exact or items == exact) %}<small class="updated">Cập nhật {{ stamp[11:16] }} · {{ stamp[:10] }}</small>{% endif %}
+        </div>
+        {% for n in items %}
+        <article>
+          <div class="paper">{{ icon('file') }}</div>
+          <div class="description">
+            <h3>{{ n.name }}{% if n.code and n.code not in n.name %} <span>{{ n.code }}</span>{% endif %}</h3>
+            <div class="posted">{{ icon('time') }} Đăng lúc {{ n.posted[11:] }} · {{ n.posted[:10] }}</div>
+            {% if n.exam %}<div class="exam">Ca thi {{ n.exam }}</div>{% endif %}
+          </div>
+          {% if n.classes %}
+          <div class="classes">Lớp {% for cls in n.classes %}<span {% if section == cls %}class="selected"{% endif %}>{{ cls }}</span>{% endfor %}</div>
+          {% endif %}
+          <div class="actions">
+            <button class="primary open" type="button" aria-haspopup="dialog" data-title="{{ n.title }}" data-api="{{ url_for('show_file', notice_id=n.id) }}">{{ icon('eye') }} Xem danh sách</button>
+            <a href="{{ n.url }}" target="_blank" rel="noopener noreferrer">Thông báo gốc {{ icon('external') }}</a>
+          </div>
+        </article>
+        {% endfor %}
+      </section>
+    {% endif %}
+    {% endfor %}
+    <footer><small>dev voletrieulan.shin</small></footer>
+  </div>
+</main>
+
+<dialog id="viewer" aria-labelledby="title">
+  <div class="viewer-head">
+    <div>
+      <h2 id="title"></h2>
+      <a id="original" target="_blank" rel="noopener noreferrer">Thông báo gốc {{ icon('external') }}</a>
+    </div>
+    <button aria-label="Đóng" id="dismiss" autofocus>{{ icon('close') }}</button>
+  </div>
+  <div class="toolbar" hidden>
+    <span id="format"></span>
+    <select aria-label="Tệp đính kèm" id="files" hidden></select>
+    <select aria-label="Trang tính" id="sheets" hidden></select>
+    <div id="finder" hidden>
+      <label>{{ icon('search') }}<input type="search" id="term" autocomplete="off" placeholder="Tên, mã SV, lớp…" aria-label="Tìm trong trang tính"></label>
+      <small id="hits" aria-live="polite"></small>
+      <button id="previous" aria-label="Kết quả trước">{{ icon('up') }}</button>
+      <button id="next" aria-label="Kết quả sau">{{ icon('down') }}</button>
+    </div>
+    <div id="paging" hidden>
+      <button id="back" aria-label="Trang trước">{{ icon('arrow') }}</button>
+      <span id="position"></span>
+      <button id="forward" aria-label="Trang tiếp">{{ icon('arrow') }}</button>
+    </div>
+    <div id="zoom" hidden>
+      <button id="smaller" aria-label="Thu nhỏ">{{ icon('minus') }}</button>
+      <button id="scale" aria-label="Đặt lại tỷ lệ"></button>
+      <button id="larger" aria-label="Phóng to">{{ icon('plus') }}</button>
+    </div>
+  </div>
+  <div id="match" hidden></div>
+  <div id="status" role="status"></div>
+  <div id="document" tabindex="0" aria-label="Nội dung danh sách thi" hidden></div>
+</dialog>
+</body>
+</html>
