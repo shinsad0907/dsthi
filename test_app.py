@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 import tempfile
 import threading
@@ -6,7 +7,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from app import Index, configure_app, create_app, make_snapshot, parse_page, parse_query, search
+from app import DEFAULT_PAGES, Index, configure_app, create_app, make_snapshot, parse_page, parse_query, search
 from flask import Flask
 
 
@@ -73,6 +74,42 @@ class ExamTest(unittest.TestCase):
         self.assertEqual(len(self.index.current.rows), len(fixture()))
         self.assertTrue(self.index.current.issue)
 
+    def test_code_first_beyond_page_30_survives_incremental_refresh(self):
+        target, = parse_page("""
+        <a href="../EXAM_LIST_Detail/?ID=65571">16122026_9H30_PSUACC421_PHÂN TÍCH BÁO CÁO TÀI CHÍNH (15:03 14/12/2026)</a>
+        """)
+        base = replace(fixture()[0], posted=target.posted)
+        rows = [replace(base, id=str(66036 - i)) for i in range(1000)]
+        rows[31 * 15] = target
+        calls = []
+
+        def fetch_page(page, gate):
+            calls.append(page)
+            return tuple(rows[(page - 1) * 15:page * 15])
+
+        self.index.refresh(DEFAULT_PAGES, fetch_page, interval=0)
+        self.assertEqual(len(self.index.current.rows), 1000)
+        calls.clear()
+        rows.insert(0, replace(base, id="66037"))
+        rows.pop()
+        self.index.refresh(DEFAULT_PAGES, fetch_page, interval=0, persist=False, incremental=True)
+        self.assertCountEqual(calls, [1, 2, 67])
+        self.assertEqual([n.id for n in self.index.current.rows], [n.id for n in rows])
+        result = self.app.test_client().get("/api/search?q=PSUACC421").get_json()
+        self.assertEqual(result["exact"][0]["id"], "65571")
+        self.assertEqual(result["exact"][0]["exam"], "16/12/2026 • 09:30")
+        self.assertEqual(result["good"], 67)
+        self.assertFalse(result["issue"])
+
+    def test_incremental_refresh_reloads_middle_when_boundaries_disagree(self):
+        base = fixture()[0]
+        rows = [replace(base, id=str(200 - i)) for i in range(8)]
+        self.index.current = make_snapshot(rows, time.time(), 8, 8)
+        rows[4] = replace(rows[4], title="Đã thay đổi")
+        rows[-1] = replace(rows[-1], id="120")
+        self.index.refresh(8, lambda page, _: (rows[page - 1],), interval=0, incremental=True)
+        self.assertEqual(self.index.current.rows, tuple(rows))
+
     def test_there_is_one_updater_and_at_most_ten_workers(self):
         started = threading.Event()
         release = threading.Event()
@@ -130,7 +167,7 @@ class ExamTest(unittest.TestCase):
             refresh.assert_not_called()
             self.assertEqual(client.get("/").status_code, 200)
             self.assertEqual(client.get("/api/search?q=IS301A").status_code, 200)
-            refresh.assert_called_once_with(24, persist=False)
+            refresh.assert_called_once_with(67, persist=False, incremental=True)
 
     def test_100_parallel_requests_do_not_hit_origin(self):
         def one(_):

@@ -24,6 +24,7 @@ from preview import BASE, PreviewError, preview
 
 LIST_URL = BASE + "/EXAM_LIST/"
 WORKERS = 10
+DEFAULT_PAGES = 67  # The portal currently ends at 1,000 notices (66 × 15 + 10).
 VN = timezone(timedelta(hours=7))
 CACHE = Path(os.environ.get("DTU_CACHE", Path(__file__).with_name("exam-cache.json")))
 POSTED = re.compile(r"\s*\((\d{1,2}:\d{2}\s+\d{1,2}/\d{1,2}/\d{4})\)\s*$")
@@ -225,24 +226,61 @@ def fetch(page, gate):
         return ()
 
 
+def reuse_middle(batches, previous, last_head, pages):
+    """Reuse older pages only when both ends align with the previous index."""
+    head = batches.get(last_head, ())
+    tail = batches.get(pages, ())
+    if not head or not tail:
+        return False
+    size = len(head)
+    if any(len(batches.get(i, ())) != size for i in range(1, last_head + 1)):
+        return False
+    start = next((i for i, row in enumerate(previous) if row.id == head[0].id), None)
+    if start is None or previous[start:start + size] != head:
+        return False
+    end = start + (pages - last_head) * size
+    if previous[end:end + len(tail)] != tail:
+        return False
+    for page in range(last_head + 1, pages):
+        offset = start + (page - last_head) * size
+        batches[page] = previous[offset:offset + size]
+    return True
+
+
 class Index:
     def __init__(self, path=CACHE):
         self.path = path
         self.current = load_cache(path)
         self.writer = threading.Lock()
 
-    def refresh(self, pages, fetcher=fetch, interval=0.5, *, persist=True):
+    def refresh(self, pages, fetcher=fetch, interval=0.5, *, persist=True, incremental=False):
         if not self.writer.acquire(blocking=False):
             return 0
         try:
             gate = RequestGate(interval)
             batches = {}
+            previous = self.current
+            can_reuse = incremental and pages > 3 and previous.good == previous.total == pages
             with ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="dtu") as pool:
-                tasks = {pool.submit(fetcher, page, gate): page for page in range(1, pages+1)}
-                for job in as_completed(tasks):
-                    rows = job.result()
-                    if rows:
-                        batches[tasks[job]] = rows
+                def collect(numbers):
+                    tasks = {pool.submit(fetcher, page, gate): page for page in numbers}
+                    for job in as_completed(tasks):
+                        rows = job.result()
+                        if rows:
+                            batches[tasks[job]] = rows
+
+                if can_reuse:
+                    # Avoid a full sequentially throttled crawl on each Vercel cold start.
+                    collect((1, 2, pages))
+                    head = 2
+                    while head < pages - 1 and not gate.stopped.is_set():
+                        if reuse_middle(batches, previous.rows, head, pages):
+                            break
+                        end = min(head + WORKERS, pages - 1)
+                        collect(range(head + 1, end + 1))
+                        head = end
+                else:
+                    collect(range(1, pages + 1))
             seen_patterns, latest = set(), {}
             for page in sorted(batches):
                 rows = batches[page]
@@ -253,7 +291,6 @@ class Index:
                 for row in rows:
                     latest.setdefault(row.id, row)
             good = len(seen_patterns)
-            previous = self.current
             if good == 0:
                 self.current = replace(previous, good=0, total=pages, issue="Chưa tải được dữ liệu mới từ trường.")
                 return gate.retry_after
@@ -318,7 +355,7 @@ def configure_app(app, index, *, on_demand=False):
             try:
                 if time.time() >= next_refresh:
                     next_refresh = time.time() + 600
-                    backoff = index.refresh(24, persist=False)
+                    backoff = index.refresh(DEFAULT_PAGES, persist=False, incremental=True)
                     next_refresh = time.time() + max(600, backoff)
             except Exception:
                 log.exception("Không cập nhật được dữ liệu, giữ bản đã lưu.")
@@ -377,7 +414,7 @@ def configure_app(app, index, *, on_demand=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--pages", type=int, default=24, help="Số trang gần nhất (1–80).")
+    parser.add_argument("--pages", type=int, default=DEFAULT_PAGES, help="Số trang gần nhất (1–80).")
     parser.add_argument("--refresh-minutes", type=int, default=10, help="Khoảng nghỉ giữa các lượt (tối thiểu 5 phút).")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)

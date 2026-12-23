@@ -12,7 +12,7 @@ Web Flask bằng tiếng Việt. Nhập mã môn và lớp, ví dụ **CR 250 C*
 
 Nhập kho GitHub vào Vercel với cấu hình Flask hoặc chạy `npx vercel --prod` từ thư mục dự án đã liên kết. Vercel cấp địa chỉ `.vercel.app` cho bản triển khai. Các tệp giao diện nằm trong `public/static/`.
 
-Mỗi phiên máy chủ bắt đầu với `exam-cache.json` đi kèm bản triển khai. Khi dữ liệu cũ hơn 10 phút, lượt truy cập tiếp theo sẽ cập nhật 24 trang trong bộ nhớ. Lượt đầu có thể chậm hơn. Các phiên máy chủ không dùng chung bộ nhớ. Nếu cổng trường không phản hồi, trang giữ bản gần nhất hiện có.
+Mỗi phiên máy chủ bắt đầu với `exam-cache.json` đi kèm bản triển khai. Khi dữ liệu cũ hơn 10 phút, lượt truy cập tiếp theo sẽ cập nhật chỉ mục 67 trang trong bộ nhớ. Vercel kiểm tra hai trang đầu và trang cuối, rồi tải thêm từng nhóm trang đến khi nối được với dữ liệu cũ hoặc đã tải hết. Chỉnh sửa riêng lẻ ở các trang được dùng lại có thể chưa xuất hiện cho đến lượt quét đầy đủ. Các phiên máy chủ không dùng chung bộ nhớ. Nếu cổng trường không phản hồi, trang giữ bản gần nhất hiện có.
 
 ### Thống kê truy cập
 
@@ -27,7 +27,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe app.py
 ```
 
-Mở http://127.0.0.1:8000. Lần đầu chưa có cache thì để bộ tải chạy và tải lại trang khi xong. Các lần sau app dùng ngay cache đã lưu. Ví dụ quét sâu hơn:
+Mở http://127.0.0.1:8000. Lần đầu chưa có cache thì để bộ tải chạy và tải lại trang khi xong. Các lần sau app dùng ngay cache đã lưu. Ví dụ giới hạn số trang và tăng khoảng nghỉ:
 
 ```powershell
 .\.venv\Scripts\python.exe app.py --pages 60 --refresh-minutes 20
@@ -36,7 +36,7 @@ Mở http://127.0.0.1:8000. Lần đầu chưa có cache thì để bộ tải c
 Linux/macOS: thay `py` bằng `python3` và đường dẫn Python trong venv bằng `./.venv/bin/python`.
 
 ## Tốc độ và phạm vi
-- Mặc định quét **24 trang mới nhất**, một lượt mỗi **10 phút** sau khi lượt trước kết thúc.
+- Mặc định quét **67 trang mới nhất**, tương ứng 1.000 thông báo tại thời điểm cập nhật. Bản chạy trên máy quét lại sau mỗi **10 phút** tính từ khi lượt trước kết thúc. Tìm được cả mã đứng trước tên môn như `PSUACC421`.
 - Bộ lập chỉ mục có **một pool tối đa 10 luồng** tải trang. Các yêu cầu của bộ này bắt đầu cách nhau ít nhất 0,5 giây. Nếu phía trường trả 403/429/503, dừng lượt tải và giãn trước khi thử lại. Không vượt chặn đăng nhập hay CAPTCHA.
 - Flask chạy trên Waitress (12 luồng phục vụ web mặc định). Tra cứu theo chỉ mục trong bộ nhớ, không tải lại trang trường khi có người tìm. Bản sao cache JSON được ghi thay thế nguyên tử và giữ lại dữ liệu cũ nếu lượt tải thất bại.
 - Mỗi máy chỉ chạy **một tiến trình cập nhật**; không chạy đồng thời `--refresh-once` với web đang chạy. Nếu cần nhiều máy, chuyển phần cập nhật thành một dịch vụ riêng và dùng kho dữ liệu chung; bản này không tự đồng bộ giữa nhiều máy.
