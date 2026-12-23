@@ -14,6 +14,10 @@ Nhập kho GitHub vào Vercel với cấu hình Flask hoặc chạy `npx vercel 
 
 Mỗi phiên máy chủ bắt đầu với `exam-cache.json` đi kèm bản triển khai. Khi dữ liệu cũ hơn 10 phút, lượt truy cập tiếp theo sẽ cập nhật 24 trang trong bộ nhớ. Lượt đầu có thể chậm hơn. Các phiên máy chủ không dùng chung bộ nhớ. Nếu cổng trường không phản hồi, trang giữ bản gần nhất hiện có.
 
+### Thống kê truy cập
+
+Trong bảng điều khiển Vercel, chọn dự án **dsthi** rồi mở **Analytics** để xem số khách truy cập và lượt xem trang. Trang chỉ nạp Vercel Web Analytics khi `VERCEL_ENV=production`. Trước khi gửi thống kê, trang bỏ phần truy vấn và đoạn sau dấu # khỏi URL. Tìm kiếm trong Excel chạy ngay trên trình duyệt. Trang không hiển thị bộ đếm công khai.
+
 ## Chạy trên Windows (PowerShell)
 Giải nén, mở PowerShell **trong thư mục chứa app.py**, cài Python 3.10+ nếu chưa có rồi chạy:
 

@@ -300,6 +300,7 @@ def create_app(index):
 
 
 def configure_app(app, index, *, on_demand=False):
+    app.config["WEB_ANALYTICS"] = os.environ.get("VERCEL_ENV") == "production"
 
     if on_demand:
         # A Vercel instance reuses the bundled snapshot until it is stale.

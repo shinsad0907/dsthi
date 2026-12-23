@@ -6,6 +6,18 @@
   <title>{% if q %}{{ q }} · {% endif %}Danh sách thi</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23195dea'/%3E%3Cpath fill='white' d='M3 12L16 6l13 6-13 6zM8 16l8 4 8-4v5q-8 7-16 0z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% if config.WEB_ANALYTICS %}
+  <meta name="referrer" content="origin">
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    // Count page views without including search terms in the analytics URL.
+    window.va("beforeSend", function (event) {
+      const url = new URL(event.url, location.origin);
+      return { ...event, url: url.origin + url.pathname };
+    });
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
+  {% endif %}
   <script defer src="{{ url_for('static', filename='preview.js') }}"></script>
 </head>
 <body>

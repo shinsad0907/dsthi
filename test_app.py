@@ -110,6 +110,14 @@ class ExamTest(unittest.TestCase):
             self.assertEqual(c.get("/", query_string={"q": "<script>alert(1)</script>"}).status_code, 400)
             self.assertNotIn("<script>alert(1)", c.get("/", query_string={"q": "<script>alert(1)</script>"}).get_data(as_text=True))
 
+    def test_analytics_only_in_production(self):
+        for env in ("production", "preview", "development", ""):
+            with self.subTest(env=env), patch.dict("os.environ", VERCEL_ENV=env):
+                client = create_app(self.index).test_client()
+                html = client.get("/?q=IS+301+A").get_data(as_text=True)
+                self.assertEqual(html.count("/_vercel/insights/script.js"), int(env == "production"))
+                self.assertIn("<footer><small>dev.vltl.shin</small></footer>", html)
+
     def test_on_demand_refresh_only_when_stale(self):
         self.index.current = make_snapshot(fixture(), time.time() - 601, 1, 1)
         client = configure_app(Flask(__name__, static_folder="public/static"),
