@@ -231,7 +231,7 @@ class Index:
         self.current = load_cache(path)
         self.writer = threading.Lock()
 
-    def refresh(self, pages, fetcher=fetch, interval=0.5):
+    def refresh(self, pages, fetcher=fetch, interval=0.5, *, persist=True):
         if not self.writer.acquire(blocking=False):
             return 0
         try:
@@ -261,10 +261,11 @@ class Index:
             if issue:
                 latest = {**{r.id: r for r in previous.rows}, **latest}
             self.current = make_snapshot(latest.values(), time.time(), good, pages, issue)
-            try:
-                save_cache(self.path, self.current)
-            except OSError:
-                log.exception("Không lưu được cache; vẫn phục vụ từ bộ nhớ.")
+            if persist:
+                try:
+                    save_cache(self.path, self.current)
+                except OSError:
+                    log.exception("Không lưu được cache; vẫn phục vụ từ bộ nhớ.")
             log.info("Đã cập nhật %s/%s trang khác nhau, %s thông báo.", good, pages, len(latest))
             return gate.retry_after
         finally:
@@ -294,8 +295,31 @@ def search(snapshot, code, section):
     return exact[:80], uncertain[:25]
 
 
-def create_app(index):
-    app = Flask(__name__)
+def create_app(index, *, on_demand=False):
+    app = Flask(__name__, static_folder="public/static", static_url_path="/static")
+
+    if on_demand:
+        # A Vercel instance reuses the bundled snapshot until it is stale.
+        # Refresh during a request, without a daemon or writes to the project.
+        next_refresh = index.current.indexed_at + 600
+        refresh_lock = threading.Lock()
+
+        @app.before_request
+        def refresh_if_stale():
+            nonlocal next_refresh
+            if request.endpoint not in ("home", "api", "show_file") or time.time() < next_refresh:
+                return
+            if not refresh_lock.acquire(blocking=False):
+                return
+            try:
+                if time.time() >= next_refresh:
+                    next_refresh = time.time() + 600
+                    backoff = index.refresh(24, persist=False)
+                    next_refresh = time.time() + max(600, backoff)
+            except Exception:
+                log.exception("Không cập nhật được dữ liệu, giữ bản đã lưu.")
+            finally:
+                refresh_lock.release()
 
     def context():
         snap = index.current
@@ -382,3 +406,5 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+else:
+    app = create_app(Index(), on_demand=True)

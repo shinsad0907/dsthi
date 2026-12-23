@@ -109,6 +109,19 @@ class ExamTest(unittest.TestCase):
             self.assertEqual(c.get("/", query_string={"q": "<script>alert(1)</script>"}).status_code, 400)
             self.assertNotIn("<script>alert(1)", c.get("/", query_string={"q": "<script>alert(1)</script>"}).get_data(as_text=True))
 
+    def test_on_demand_refresh_only_when_stale(self):
+        self.index.current = make_snapshot(fixture(), time.time() - 601, 1, 1)
+        client = create_app(self.index, on_demand=True).test_client()
+        with patch.object(self.index, "refresh", return_value=0) as refresh:
+            self.assertEqual(client.get("/health").status_code, 200)
+            for asset in ("style.css", "preview.js"):
+                with client.get("/static/" + asset) as response:
+                    self.assertEqual(response.status_code, 200)
+            refresh.assert_not_called()
+            self.assertEqual(client.get("/").status_code, 200)
+            self.assertEqual(client.get("/api/search?q=IS301A").status_code, 200)
+            refresh.assert_called_once_with(24, persist=False)
+
     def test_100_parallel_requests_do_not_hit_origin(self):
         def one(_):
             with self.app.test_client() as c:

@@ -70,7 +70,7 @@ class PreviewTest(unittest.TestCase):
     def test_only_fetch_on_demand_and_only_known_notices(self):
         with patch("preview.download") as download:
             html = self.client.get("/?q=IS+301+A").get_data(as_text=True)
-            self.assertIn("dev voletrieulan.shin", html)
+            self.assertIn("dev.vltl.shin", html)
             self.assertIn('data-api="/api/preview/123"', html)
             self.assertIn('class="selected">A', html)
             self.assertEqual(self.client.get("/api/preview/999").status_code, 404)

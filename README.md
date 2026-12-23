@@ -8,6 +8,12 @@ Web Flask bằng tiếng Việt. Nhập mã môn và lớp, ví dụ **CR 250 C*
 - Với PDF, dùng các mũi tên để chuyển trang. Máy chủ dựng từng trang thành ảnh để trình duyệt điện thoại cũng xem được. Các nút **−** và **+** đổi mức thu phóng. Chạm vào phần trăm để về 100%.
 - Nếu trường đổi định dạng, tệp có mật khẩu hoặc tệp quá lớn, mở **Thông báo gốc** để kiểm tra. Giới hạn tệp là 12 MiB. Excel hỗ trợ tối đa 40 trang tính hiển thị, 200.000 ô tổng cộng, 15.000 hàng và 256 cột mỗi trang tính.
 
+## Chạy trên Vercel
+
+Nhập kho GitHub vào Vercel với cấu hình Flask hoặc chạy `npx vercel --prod` từ thư mục dự án đã liên kết. Vercel cấp địa chỉ `.vercel.app` cho bản triển khai. Các tệp giao diện nằm trong `public/static/`.
+
+Mỗi phiên máy chủ bắt đầu với `exam-cache.json` đi kèm bản triển khai. Khi dữ liệu cũ hơn 10 phút, lượt truy cập tiếp theo sẽ cập nhật 24 trang trong bộ nhớ. Lượt đầu có thể chậm hơn. Các phiên máy chủ không dùng chung bộ nhớ. Nếu cổng trường không phản hồi, trang giữ bản gần nhất hiện có.
+
 ## Chạy trên Windows (PowerShell)
 Giải nén, mở PowerShell **trong thư mục chứa app.py**, cài Python 3.10+ nếu chưa có rồi chạy:
 
